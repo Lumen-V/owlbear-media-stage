@@ -58,14 +58,14 @@ function getDefaultPresets(): MediaPreset[] {
   return [
     {
       id: "starter-crit-fail",
-      name: "Крит-провал / Crit Fail Horror",
+      name: "Крит-провал: Укус черепа / Skull Bite",
       mode: "screamer",
-      title: "БЕЗУМИЕ НАСТИГЛО ВАС",
+      title: "КРИТИЧЕСКИЙ ПРОВАЛ",
       mediaUrl: "",
       audioUrl: "",
-      sfx: "screech",
-      durationSec: 3,
-      volume: 85,
+      sfx: "bite",
+      durationSec: 2,
+      volume: 90,
       allowPlayerClose: true,
     },
     {
@@ -158,8 +158,8 @@ function setMode(mode: MediaMode): void {
   audioField.classList.toggle("hidden", mode === "video");
 
   if (mode === "screamer") {
-    sfxSelect.value = "screech";
-    durationSelect.value = "3";
+    sfxSelect.value = "bite";
+    durationSelect.value = "2";
   } else if (mode === "art") {
     if (sfxSelect.value === "screech") sfxSelect.value = "none";
     durationSelect.value = "0";

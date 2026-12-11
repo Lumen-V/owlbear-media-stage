@@ -37,20 +37,68 @@ function closeStage(): void {
 }
 
 function renderFallbackHorror(): void {
+  const flash = document.createElement("div");
+  flash.className = "bite-impact-flash";
+  stageEl.appendChild(flash);
+
   mediaContainer.innerHTML = `
-    <svg class="horror-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    <svg class="horror-svg" viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <radialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#ff1e1e" />
-          <stop offset="55%" stop-color="#991b1b" />
-          <stop offset="100%" stop-color="#090204" stop-opacity="0" />
+        <radialGradient id="skullAura" cx="50%" cy="45%" r="52%">
+          <stop offset="0%" stop-color="#ef4444" stop-opacity="0.55" />
+          <stop offset="65%" stop-color="#7f1d1d" stop-opacity="0.25" />
+          <stop offset="100%" stop-color="#000000" stop-opacity="0" />
         </radialGradient>
+        <linearGradient id="boneGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#f5f5f4" />
+          <stop offset="65%" stop-color="#d6d3d1" />
+          <stop offset="100%" stop-color="#78716c" />
+        </linearGradient>
       </defs>
-      <circle cx="100" cy="100" r="90" fill="url(#eyeGlow)" />
-      <path d="M18 100 Q100 22 182 100 Q100 178 18 100 Z" fill="#120306" stroke="#ef4444" stroke-width="4" />
-      <circle cx="100" cy="100" r="34" fill="#dc2626" />
-      <ellipse cx="100" cy="100" rx="8" ry="28" fill="#050102" />
-      <circle cx="92" cy="88" r="4" fill="#fecaca" opacity="0.8" />
+
+      <circle cx="120" cy="115" r="108" fill="url(#skullAura)" />
+
+      <!-- Lower Jaw (animates open then snaps shut!) -->
+      <g class="skull-jaw">
+        <path d="M72 146 L66 178 Q120 212 174 178 L168 146 L154 156 L86 156 Z"
+              fill="url(#boneGrad)" stroke="#1c1917" stroke-width="3.5" stroke-linejoin="round" />
+        <!-- Sharp lower fangs & teeth -->
+        <polygon points="82,156 89,134 96,156" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+        <polygon points="97,156 103,140 109,156" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+        <polygon points="110,156 115,141 120,156" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+        <polygon points="120,156 125,141 130,156" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+        <polygon points="131,156 137,140 143,156" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+        <polygon points="144,156 151,134 158,156" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+      </g>
+
+      <!-- Upper Cranium -->
+      <path d="M52 104 C52 52, 82 26, 120 26 C158 26, 188 52, 188 104 C188 122, 178 134, 172 142 L166 156 L74 156 L68 142 C62 134, 52 122, 52 104 Z"
+            fill="url(#boneGrad)" stroke="#1c1917" stroke-width="3.5" stroke-linejoin="round" />
+
+      <!-- Cracks -->
+      <path d="M120 28 L114 48 L124 62 L117 78" fill="none" stroke="#44403c" stroke-width="2.2" stroke-linecap="round" />
+      <path d="M164 60 L150 72 L156 84" fill="none" stroke="#44403c" stroke-width="2" stroke-linecap="round" />
+
+      <!-- Eye Sockets -->
+      <path d="M68 96 Q88 76 108 98 Q90 120 68 96 Z" fill="#090204" stroke="#1c1917" stroke-width="2.5" />
+      <path d="M172 96 Q152 76 132 98 Q150 120 172 96 Z" fill="#090204" stroke="#1c1917" stroke-width="2.5" />
+
+      <!-- Glowing Crimson Eyes -->
+      <circle cx="88" cy="98" r="9" fill="#dc2626" />
+      <circle cx="88" cy="98" r="4" fill="#fef2f2" />
+      <circle cx="152" cy="98" r="9" fill="#dc2626" />
+      <circle cx="152" cy="98" r="4" fill="#fef2f2" />
+
+      <!-- Nasal Cavity -->
+      <path d="M120 108 L109 132 L118 130 L120 122 L122 130 L131 132 Z" fill="#090204" />
+
+      <!-- Upper Fangs & Teeth -->
+      <polygon points="78,154 85,178 92,154" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+      <polygon points="94,154 100,170 106,154" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+      <polygon points="108,154 114,170 120,154" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+      <polygon points="120,154 126,170 132,154" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+      <polygon points="134,154 140,170 146,154" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
+      <polygon points="148,154 155,178 162,154" fill="#fafaf9" stroke="#1c1917" stroke-width="2" />
     </svg>
   `;
 }

@@ -19,6 +19,7 @@ export interface Translations {
   sfxLabel: string;
   sfxOptions: {
     none: string;
+    bite: string;
     screech: string;
     heartbeat: string;
     gong: string;
@@ -57,6 +58,7 @@ const RU: Translations = {
   sfxLabel: "Встроенный звук:",
   sfxOptions: {
     none: "Без встроенного",
+    bite: "Череп: укус и щелчок",
     screech: "Хоррор-скример",
     heartbeat: "Сердцебиение",
     gong: "Мрачный гонг",
@@ -95,6 +97,7 @@ const EN: Translations = {
   sfxLabel: "Built-in SFX:",
   sfxOptions: {
     none: "None",
+    bite: "Skull Bite & Snap",
     screech: "Horror Screech",
     heartbeat: "Heartbeat",
     gong: "Doom Gong",

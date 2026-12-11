@@ -20,7 +20,70 @@ export function playBuiltinSfx(sfx: BuiltinSfx, volumePercent: number): void {
 
   const now = ctx.currentTime;
 
-  if (sfx === "screech") {
+  if (sfx === "bite") {
+    // 1) Eerie lunge whoosh (0s -> 0.45s)
+    const lungeLen = Math.floor(ctx.sampleRate * 0.48);
+    const lungeBuf = ctx.createBuffer(1, lungeLen, ctx.sampleRate);
+    const lungeData = lungeBuf.getChannelData(0);
+    for (let i = 0; i < lungeLen; i++) {
+      const env = Math.pow(i / lungeLen, 1.8);
+      lungeData[i] = (Math.random() * 2 - 1) * env;
+    }
+    const lungeNoise = ctx.createBufferSource();
+    lungeNoise.buffer = lungeBuf;
+    const lungeFilter = ctx.createBiquadFilter();
+    lungeFilter.type = "bandpass";
+    lungeFilter.frequency.setValueAtTime(220, now);
+    lungeFilter.frequency.exponentialRampToValueAtTime(1400, now + 0.45);
+    const lungeGain = ctx.createGain();
+    lungeGain.gain.setValueAtTime(0.45, now);
+    lungeNoise.connect(lungeFilter).connect(lungeGain).connect(master);
+    lungeNoise.start(now);
+
+    // 2) HARD JAW SNAP / BITE CRUNCH at 0.45s
+    const snapTime = now + 0.45;
+
+    // Sharp tooth-click transient
+    const clickOsc = ctx.createOscillator();
+    const clickGain = ctx.createGain();
+    clickOsc.type = "triangle";
+    clickOsc.frequency.setValueAtTime(1950, snapTime);
+    clickOsc.frequency.exponentialRampToValueAtTime(160, snapTime + 0.065);
+    clickGain.gain.setValueAtTime(1.0, snapTime);
+    clickGain.gain.exponentialRampToValueAtTime(0.001, snapTime + 0.08);
+    clickOsc.connect(clickGain).connect(master);
+    clickOsc.start(snapTime);
+    clickOsc.stop(snapTime + 0.09);
+
+    // Heavy sub-bass jaw slam
+    const slamOsc = ctx.createOscillator();
+    const slamGain = ctx.createGain();
+    slamOsc.type = "sine";
+    slamOsc.frequency.setValueAtTime(175, snapTime);
+    slamOsc.frequency.exponentialRampToValueAtTime(36, snapTime + 0.28);
+    slamGain.gain.setValueAtTime(1.0, snapTime);
+    slamGain.gain.exponentialRampToValueAtTime(0.001, snapTime + 0.32);
+    slamOsc.connect(slamGain).connect(master);
+    slamOsc.start(snapTime);
+    slamOsc.stop(snapTime + 0.34);
+
+    // Crisp bone-crack noise burst
+    const crackLen = Math.floor(ctx.sampleRate * 0.22);
+    const crackBuf = ctx.createBuffer(1, crackLen, ctx.sampleRate);
+    const crackData = crackBuf.getChannelData(0);
+    for (let i = 0; i < crackLen; i++) {
+      crackData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.032));
+    }
+    const crackNoise = ctx.createBufferSource();
+    crackNoise.buffer = crackBuf;
+    const crackFilter = ctx.createBiquadFilter();
+    crackFilter.type = "highpass";
+    crackFilter.frequency.setValueAtTime(900, snapTime);
+    const crackGain = ctx.createGain();
+    crackGain.gain.setValueAtTime(1.0, snapTime);
+    crackNoise.connect(crackFilter).connect(crackGain).connect(master);
+    crackNoise.start(snapTime);
+  } else if (sfx === "screech") {
     // Sub-bass impact + dissonant screeching sawtooth + filtered noise burst
     const sub = ctx.createOscillator();
     const subGain = ctx.createGain();

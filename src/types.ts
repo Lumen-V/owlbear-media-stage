@@ -4,7 +4,7 @@ export const CHANNEL_SHOW = `${EXTENSION_ID}/show`;
 export const CHANNEL_STOP = `${EXTENSION_ID}/stop`;
 
 export type MediaMode = "art" | "video" | "screamer";
-export type BuiltinSfx = "none" | "screech" | "heartbeat" | "gong";
+export type BuiltinSfx = "none" | "bite" | "screech" | "heartbeat" | "gong";
 
 export interface MediaPayload {
   mode: MediaMode;
