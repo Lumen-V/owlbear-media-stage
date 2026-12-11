@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Media Stage Overlay</title>
+  </head>
+  <body>
+    <div id="stage" class="stage">
+      <div id="backdrop" class="backdrop"></div>
+      <div id="vignette" class="vignette"></div>
+
+      <div id="media-container" class="media-container"></div>
+
+      <div id="caption-bar" class="caption-bar hidden">
+        <h1 id="caption-title"></h1>
+      </div>
+
+      <button type="button" id="close-btn" class="close-btn hidden">✕</button>
+    </div>
+
+    <script type="module" src="/src/stage.ts"></script>
+  </body>
+</html>

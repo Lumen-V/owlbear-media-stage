@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Media Stage — Owlbear Rodeo</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="header">
+        <div class="header-title">
+          <svg class="header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="4" width="20" height="16" rx="2" />
+            <polygon points="10 9 16 12 10 15 10 9" fill="currentColor" />
+          </svg>
+          <span id="app-title">Медиа-сцена</span>
+        </div>
+        <button type="button" id="lang-btn" class="lang-btn">EN</button>
+      </header>
+
+      <div id="gm-only-notice" class="notice hidden"></div>
+
+      <div id="gm-controls" class="gm-controls">
+        <div class="mode-pills" id="mode-pills">
+          <button type="button" class="pill active" data-mode="art">Арт / Сцена</button>
+          <button type="button" class="pill" data-mode="video">Катсцена</button>
+          <button type="button" class="pill danger-pill" data-mode="screamer">Скример</button>
+        </div>
+
+        <label class="field">
+          <span id="title-label">Заголовок / Текст</span>
+          <input type="text" id="title-input" maxlength="120" />
+        </label>
+
+        <label class="field">
+          <span id="media-url-label">Ссылка на картинку или видео (URL / YouTube)</span>
+          <input type="url" id="media-url-input" />
+        </label>
+
+        <label class="field" id="audio-field">
+          <span id="audio-url-label">Ссылка на звук / музыку (необязательно)</span>
+          <input type="url" id="audio-url-input" />
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span id="sfx-label">Встроенный звук:</span>
+            <select id="sfx-select">
+              <option value="none">Без встроенного</option>
+              <option value="screech">Хоррор-скример</option>
+              <option value="heartbeat">Сердцебиение</option>
+              <option value="gong">Мрачный гонг</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span id="duration-label">Автозакрытие:</span>
+            <select id="duration-select">
+              <option value="0">Вручную</option>
+              <option value="2">2 сек</option>
+              <option value="3">3 сек</option>
+              <option value="5">5 сек</option>
+              <option value="10">10 сек</option>
+              <option value="20">20 сек</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="options-row">
+          <label class="volume-label">
+            <span id="volume-label">Громкость:</span>
+            <input type="range" id="volume-input" min="0" max="100" value="80" />
+            <span id="volume-value">80%</span>
+          </label>
+
+          <label class="checkbox-label">
+            <input type="checkbox" id="allow-close" checked />
+            <span id="allow-close-text">Игрок может закрыть</span>
+          </label>
+        </div>
+
+        <div class="targets-card">
+          <div class="targets-top">
+            <span id="targets-label">Кому показать:</span>
+            <label class="checkbox-label">
+              <input type="checkbox" id="target-all" checked />
+              <span id="target-all-text">Всем игрокам</span>
+            </label>
+          </div>
+          <div id="players-list" class="players-list hidden"></div>
+        </div>
+
+        <div class="action-buttons">
+          <button type="button" id="show-btn" class="primary-btn">Показать на экране</button>
+          <button type="button" id="stop-all-btn" class="danger-btn">Закрыть у всех</button>
+        </div>
+
+        <div class="presets-section">
+          <div class="presets-header">
+            <span id="presets-header-text">Сохранённые пресеты</span>
+            <button type="button" id="save-preset-btn" class="link-btn">+ Сохранить пресет</button>
+          </div>
+          <ul id="presets-list" class="presets-list"></ul>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

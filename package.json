@@ -1,0 +1,19 @@
+{
+  "name": "owlbear-media-stage",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Owlbear Rodeo extension for fullscreen cutscenes, art with audio, and crit-fail jumpscares",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@owlbear-rodeo/sdk": "^3.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vite": "^8.4.2"
+  }
+}
