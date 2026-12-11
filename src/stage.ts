@@ -37,6 +37,21 @@ function closeStage(): void {
   }
 }
 
+function isVideoUrl(url: string): boolean {
+  if (extractYouTubeId(url)) return true;
+  const clean = url.split("?")[0].split("#")[0].toLowerCase();
+  return /\.(mp4|webm|mov|m4v|ogv)$/.test(clean);
+}
+
+function resolveMediaUrl(url: string): string {
+  if (!url) return "";
+  try {
+    return new URL(url, window.location.href).href;
+  } catch {
+    return url;
+  }
+}
+
 function renderMedia(): void {
   if (mode === "screamer") {
     stageEl.classList.add("mode-screamer");
@@ -50,9 +65,10 @@ function renderMedia(): void {
   }
 
   let handledSfx = false;
+  const resolvedMedia = resolveMediaUrl(mediaUrl);
 
-  if (mode === "video" && mediaUrl) {
-    const ytId = extractYouTubeId(mediaUrl);
+  if (resolvedMedia && (mode === "video" || isVideoUrl(resolvedMedia))) {
+    const ytId = extractYouTubeId(resolvedMedia);
     if (ytId) {
       const iframe = document.createElement("iframe");
       iframe.src = `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0`;
@@ -61,20 +77,24 @@ function renderMedia(): void {
       mediaContainer.appendChild(iframe);
     } else {
       const video = document.createElement("video");
-      video.src = mediaUrl;
+      video.src = resolvedMedia;
       video.autoplay = true;
-      video.controls = true;
+      video.controls = mode !== "screamer";
       video.playsInline = true;
       video.volume = volume / 100;
       video.addEventListener("ended", () => {
         if (durationSec === 0) closeStage();
       });
       mediaContainer.appendChild(video);
+      void video.play().catch(() => {
+        video.muted = true;
+        void video.play().catch(() => {});
+      });
     }
-  } else if (mediaUrl) {
-    backdropEl.style.backgroundImage = `url("${mediaUrl}")`;
+  } else if (resolvedMedia) {
+    backdropEl.style.backgroundImage = `url("${resolvedMedia}")`;
     const img = document.createElement("img");
-    img.src = mediaUrl;
+    img.src = resolvedMedia;
     img.alt = displayTitle || "Media";
     mediaContainer.appendChild(img);
   } else if (mode === "screamer") {

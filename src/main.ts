@@ -57,6 +57,18 @@ function t() {
 function getDefaultPresets(): MediaPreset[] {
   return [
     {
+      id: "starter-crit-video",
+      name: "Крит-провал: Видео-скример / Crit Video",
+      mode: "screamer",
+      title: "КРИТИЧЕСКИЙ ПРОВАЛ",
+      mediaUrl: "videos/crit-fail.mp4",
+      audioUrl: "",
+      sfx: "none",
+      durationSec: 0,
+      volume: 90,
+      allowPlayerClose: true,
+    },
+    {
       id: "starter-crit-fail",
       name: "Крит-провал: Укус черепа / Skull Bite",
       mode: "screamer",
@@ -88,7 +100,16 @@ function loadPresets(): MediaPreset[] {
     const raw = localStorage.getItem(PRESETS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        const hasVideoPreset = parsed.some((p) => p?.id === "starter-crit-video");
+        if (!hasVideoPreset && !localStorage.getItem(`${PRESETS_KEY}:v2`)) {
+          localStorage.setItem(`${PRESETS_KEY}:v2`, "1");
+          const updated = [getDefaultPresets()[0], ...parsed];
+          localStorage.setItem(PRESETS_KEY, JSON.stringify(updated));
+          return updated;
+        }
+        return parsed;
+      }
     }
   } catch {
     // ignore

@@ -94,10 +94,11 @@ body {
   object-fit: contain;
 }
 
-.stage.mode-screamer .media-container img {
+.stage.mode-screamer .media-container img,
+.stage.mode-screamer .media-container video {
   max-width: 98vw;
   max-height: 92vh;
-  border-radius: 0;
+  border-radius: 4px;
   animation: zoomJolt 0.25s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
 }
 
