@@ -79,7 +79,7 @@ function renderMedia(): void {
       const video = document.createElement("video");
       video.src = resolvedMedia;
       video.autoplay = true;
-      video.controls = mode !== "screamer";
+      video.controls = mode !== "screamer" && !resolvedMedia.includes("/videos/");
       video.playsInline = true;
       video.volume = volume / 100;
       video.addEventListener("ended", () => {

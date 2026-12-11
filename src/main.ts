@@ -58,10 +58,34 @@ function getDefaultPresets(): MediaPreset[] {
   return [
     {
       id: "starter-crit-video",
-      name: "Крит-провал: Видео-скример / Crit Video",
+      name: "Крит-провал: Видео-скример / Crit Fail",
       mode: "screamer",
       title: "КРИТИЧЕСКИЙ ПРОВАЛ",
       mediaUrl: "videos/crit-fail.mp4",
+      audioUrl: "",
+      sfx: "none",
+      durationSec: 0,
+      volume: 90,
+      allowPlayerClose: true,
+    },
+    {
+      id: "starter-enemy-crit",
+      name: "Крит врага: Красный глаз / Enemy Crit",
+      mode: "video",
+      title: "КРИТИЧЕСКИЙ УДАР ВРАГА",
+      mediaUrl: "videos/enemy-crit.mp4",
+      audioUrl: "",
+      sfx: "none",
+      durationSec: 0,
+      volume: 90,
+      allowPlayerClose: true,
+    },
+    {
+      id: "starter-player-crit",
+      name: "Крит игрока / Уровень: Синий глаз",
+      mode: "video",
+      title: "КРИТИЧЕСКИЙ УСПЕХ",
+      mediaUrl: "videos/player-crit.mp4",
       audioUrl: "",
       sfx: "none",
       durationSec: 0,
@@ -101,12 +125,17 @@ function loadPresets(): MediaPreset[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        const hasVideoPreset = parsed.some((p) => p?.id === "starter-crit-video");
-        if (!hasVideoPreset && !localStorage.getItem(`${PRESETS_KEY}:v2`)) {
-          localStorage.setItem(`${PRESETS_KEY}:v2`, "1");
-          const updated = [getDefaultPresets()[0], ...parsed];
-          localStorage.setItem(PRESETS_KEY, JSON.stringify(updated));
-          return updated;
+        if (!localStorage.getItem(`${PRESETS_KEY}:v3`)) {
+          localStorage.setItem(`${PRESETS_KEY}:v3`, "1");
+          const existingIds = new Set(parsed.map((p) => p?.id));
+          const missing = getDefaultPresets().filter(
+            (p) => !existingIds.has(p.id)
+          );
+          if (missing.length > 0) {
+            const updated = [...missing, ...parsed];
+            localStorage.setItem(PRESETS_KEY, JSON.stringify(updated));
+            return updated;
+          }
         }
         return parsed;
       }
