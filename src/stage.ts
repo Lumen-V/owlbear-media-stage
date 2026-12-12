@@ -89,6 +89,15 @@ function renderMedia(): void {
       void video.play().catch(() => {
         video.muted = true;
         void video.play().catch(() => {});
+        const unmuteBtn = document.createElement("button");
+        unmuteBtn.type = "button";
+        unmuteBtn.className = "unmute-btn";
+        unmuteBtn.textContent = lang === "ru" ? "Включить звук" : "Tap for sound";
+        unmuteBtn.addEventListener("click", () => {
+          video.muted = false;
+          unmuteBtn.remove();
+        });
+        stageEl.appendChild(unmuteBtn);
       });
     }
   } else if (resolvedMedia) {

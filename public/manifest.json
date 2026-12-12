@@ -1,6 +1,6 @@
 {
   "name": "Media Stage & Screamers",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manifest_version": 1,
   "description": "Fullscreen cutscenes, art with audio, and crit-fail jumpscares for Owlbear Rodeo.",
   "icon": "/icon.svg",
