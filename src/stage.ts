@@ -3,7 +3,13 @@ import OBR from "@owlbear-rodeo/sdk";
 import { TRANSLATIONS, Lang } from "./i18n";
 import { playBuiltinSfx } from "./sfx";
 import { startDetailedSkullScreamer } from "./skullScreamer";
-import { BuiltinSfx, extractYouTubeId, MediaMode, MODAL_ID } from "./types";
+import {
+  BuiltinSfx,
+  extractYouTubeId,
+  MediaMode,
+  MINI_POPOVER_ID,
+  MODAL_ID,
+} from "./types";
 
 const stageEl = document.getElementById("stage") as HTMLDivElement;
 const backdropEl = document.getElementById("backdrop") as HTMLDivElement;
@@ -20,8 +26,10 @@ const audioUrl = params.get("audio") || "";
 const sfx = (params.get("sfx") as BuiltinSfx) || "none";
 const durationSec = Math.max(0, Number(params.get("duration")) || 0);
 const volume = Math.max(0, Math.min(100, Number(params.get("volume")) || 80));
+const loop = params.get("loop") === "1";
 const allowPlayerClose = params.get("close") !== "0";
 const lang = (params.get("lang") as Lang) || "ru";
+const isMini = params.get("mini") === "1";
 
 let audioEl: HTMLAudioElement | null = null;
 
@@ -31,7 +39,11 @@ function closeStage(): void {
     audioEl = null;
   }
   if (OBR.isAvailable) {
-    void OBR.modal.close(MODAL_ID);
+    if (isMini) {
+      void OBR.popover.close(MINI_POPOVER_ID);
+    } else {
+      void OBR.modal.close(MODAL_ID);
+    }
   } else {
     window.close();
   }
@@ -56,6 +68,13 @@ function renderMedia(): void {
   if (mode === "screamer") {
     stageEl.classList.add("mode-screamer");
   }
+  if (isMini) {
+    stageEl.classList.add("mode-mini");
+    const badge = document.createElement("div");
+    badge.className = "mini-badge";
+    badge.textContent = TRANSLATIONS[lang].miniMonitorBadge;
+    stageEl.appendChild(badge);
+  }
 
   const displayTitle =
     title || (mode === "screamer" ? TRANSLATIONS[lang].screamerFallbackTitle : "");
@@ -71,7 +90,9 @@ function renderMedia(): void {
     const ytId = extractYouTubeId(resolvedMedia);
     if (ytId) {
       const iframe = document.createElement("iframe");
-      iframe.src = `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0`;
+      const muteParam = isMini ? "&mute=1" : "";
+      const loopParam = loop ? `&loop=1&playlist=${ytId}` : "";
+      iframe.src = `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0${muteParam}${loopParam}`;
       iframe.allow = "autoplay; encrypted-media; fullscreen";
       iframe.allowFullscreen = true;
       mediaContainer.appendChild(iframe);
@@ -79,25 +100,29 @@ function renderMedia(): void {
       const video = document.createElement("video");
       video.src = resolvedMedia;
       video.autoplay = true;
-      video.controls = mode !== "screamer" && !resolvedMedia.includes("/videos/");
+      video.loop = loop;
+      video.muted = isMini;
+      video.controls = !isMini && mode !== "screamer" && !resolvedMedia.includes("/videos/");
       video.playsInline = true;
-      video.volume = volume / 100;
+      video.volume = isMini ? 0 : volume / 100;
       video.addEventListener("ended", () => {
-        if (durationSec === 0) closeStage();
+        if (!loop && durationSec === 0) closeStage();
       });
       mediaContainer.appendChild(video);
       void video.play().catch(() => {
         video.muted = true;
         void video.play().catch(() => {});
-        const unmuteBtn = document.createElement("button");
-        unmuteBtn.type = "button";
-        unmuteBtn.className = "unmute-btn";
-        unmuteBtn.textContent = lang === "ru" ? "Включить звук" : "Tap for sound";
-        unmuteBtn.addEventListener("click", () => {
-          video.muted = false;
-          unmuteBtn.remove();
-        });
-        stageEl.appendChild(unmuteBtn);
+        if (!isMini) {
+          const unmuteBtn = document.createElement("button");
+          unmuteBtn.type = "button";
+          unmuteBtn.className = "unmute-btn";
+          unmuteBtn.textContent = lang === "ru" ? "Включить звук" : "Tap for sound";
+          unmuteBtn.addEventListener("click", () => {
+            video.muted = false;
+            unmuteBtn.remove();
+          });
+          stageEl.appendChild(unmuteBtn);
+        }
       });
     }
   } else if (resolvedMedia) {
@@ -110,25 +135,24 @@ function renderMedia(): void {
     startDetailedSkullScreamer({
       stageEl,
       mediaContainer,
-      sfx,
+      sfx: isMini ? "none" : sfx,
       volume,
     });
     handledSfx = true;
   }
 
-  if (!handledSfx && sfx !== "none") {
+  if (!isMini && !handledSfx && sfx !== "none") {
     playBuiltinSfx(sfx, volume);
   }
 
-  if (audioUrl && mode !== "video") {
+  if (!isMini && audioUrl && mode !== "video") {
     audioEl = new Audio(audioUrl);
+    audioEl.loop = loop;
     audioEl.volume = volume / 100;
-    void audioEl.play().catch(() => {
-      // Autoplay might be blocked if user hasn't interacted yet
-    });
+    void audioEl.play().catch(() => {});
   }
 
-  if (allowPlayerClose) {
+  if (allowPlayerClose || isMini) {
     closeBtn.classList.remove("hidden");
     closeBtn.title = TRANSLATIONS[lang].closeOverlay;
     closeBtn.addEventListener("click", closeStage);

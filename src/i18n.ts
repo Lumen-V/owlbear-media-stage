@@ -28,16 +28,23 @@ export interface Translations {
   durationManual: string;
   secondsShort: string;
   volumeLabel: string;
+  loopLabel: string;
   allowClose: string;
+  gmMiniLabel: string;
   targetsLabel: string;
   targetAll: string;
   noPlayers: string;
   showBtn: string;
+  testBtn: string;
   stopAllBtn: string;
   savePresetBtn: string;
+  exportBtn: string;
+  importBtn: string;
   presetsHeader: string;
+  filterAll: string;
   deletePreset: string;
   closeOverlay: string;
+  miniMonitorBadge: string;
   screamerFallbackTitle: string;
 }
 
@@ -67,16 +74,23 @@ const RU: Translations = {
   durationManual: "Вручную",
   secondsShort: "сек",
   volumeLabel: "Громкость:",
+  loopLabel: "Повтор",
   allowClose: "Игрок может закрыть",
+  gmMiniLabel: "Для GM всегда мини-окно (справа сверху)",
   targetsLabel: "Кому показать:",
   targetAll: "Всем игрокам",
   noPlayers: "Нет других игроков в комнате",
-  showBtn: "Показать на экране",
+  showBtn: "Показать",
+  testBtn: "Тест (мне)",
   stopAllBtn: "Закрыть у всех",
-  savePresetBtn: "Сохранить пресет",
-  presetsHeader: "Сохранённые пресеты",
+  savePresetBtn: "Сохранить",
+  exportBtn: "Экспорт",
+  importBtn: "Импорт",
+  presetsHeader: "Пресеты",
+  filterAll: "Все",
   deletePreset: "Удалить",
   closeOverlay: "Закрыть",
+  miniMonitorBadge: "Монитор GM",
   screamerFallbackTitle: "КРИТИЧЕСКИЙ ПРОВАЛ",
 };
 
@@ -106,16 +120,23 @@ const EN: Translations = {
   durationManual: "Manual",
   secondsShort: "s",
   volumeLabel: "Volume:",
+  loopLabel: "Loop",
   allowClose: "Player can close",
+  gmMiniLabel: "Always use top-right mini-window for GM",
   targetsLabel: "Targets:",
   targetAll: "All players",
   noPlayers: "No other players in room",
-  showBtn: "Show on Screen",
-  stopAllBtn: "Stop for All",
-  savePresetBtn: "Save Preset",
-  presetsHeader: "Saved Presets",
+  showBtn: "Show",
+  testBtn: "Test (GM)",
+  stopAllBtn: "Stop All",
+  savePresetBtn: "Save",
+  exportBtn: "Export",
+  importBtn: "Import",
+  presetsHeader: "Presets",
+  filterAll: "All",
   deletePreset: "Delete",
   closeOverlay: "Close",
+  miniMonitorBadge: "GM Monitor",
   screamerFallbackTitle: "CRITICAL FAILURE",
 };
 

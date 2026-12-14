@@ -75,6 +75,11 @@
           </label>
 
           <label class="checkbox-label">
+            <input type="checkbox" id="loop-checkbox" />
+            <span id="loop-label">Повтор</span>
+          </label>
+
+          <label class="checkbox-label">
             <input type="checkbox" id="allow-close" checked />
             <span id="allow-close-text">Игрок может закрыть</span>
           </label>
@@ -89,17 +94,33 @@
             </label>
           </div>
           <div id="players-list" class="players-list hidden"></div>
+          <label class="checkbox-label gm-mini-opt">
+            <input type="checkbox" id="gm-always-mini" />
+            <span id="gm-mini-label">Для GM всегда мини-окно (справа сверху)</span>
+          </label>
         </div>
 
-        <div class="action-buttons">
-          <button type="button" id="show-btn" class="primary-btn">Показать на экране</button>
+        <div class="action-buttons-3">
+          <button type="button" id="show-btn" class="primary-btn">Показать</button>
+          <button type="button" id="test-btn" class="secondary-btn">Тест (мне)</button>
           <button type="button" id="stop-all-btn" class="danger-btn">Закрыть у всех</button>
         </div>
 
         <div class="presets-section">
           <div class="presets-header">
-            <span id="presets-header-text">Сохранённые пресеты</span>
-            <button type="button" id="save-preset-btn" class="link-btn">+ Сохранить пресет</button>
+            <span id="presets-header-text">Пресеты</span>
+            <div class="presets-tools">
+              <button type="button" id="save-preset-btn" class="link-btn">+ Сохранить</button>
+              <button type="button" id="export-btn" class="link-btn">Экспорт</button>
+              <button type="button" id="import-btn" class="link-btn">Импорт</button>
+              <input type="file" id="import-file" accept=".json,application/json" class="hidden" />
+            </div>
+          </div>
+          <div class="filter-pills" id="filter-pills">
+            <button type="button" class="filter-pill active" data-filter="all">Все</button>
+            <button type="button" class="filter-pill" data-filter="art">Арт</button>
+            <button type="button" class="filter-pill" data-filter="video">Катсцена</button>
+            <button type="button" class="filter-pill" data-filter="screamer">Скример</button>
           </div>
           <ul id="presets-list" class="presets-list"></ul>
         </div>

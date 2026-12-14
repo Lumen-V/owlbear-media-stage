@@ -248,10 +248,65 @@ select:focus {
   cursor: pointer;
 }
 
-.action-buttons {
+.action-buttons-3 {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px;
+  grid-template-columns: 1fr auto auto;
+  gap: 5px;
+}
+
+.secondary-btn {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.secondary-btn:hover {
+  background: var(--surface-hover);
+}
+
+.gm-mini-opt {
+  border-top: 1px solid var(--border);
+  padding-top: 5px;
+}
+
+.presets-tools {
+  display: flex;
+  gap: 8px;
+}
+
+.filter-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.filter-pill {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  border-radius: 5px;
+  padding: 3px 2px;
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.filter-pill.active {
+  background: var(--surface-hover);
+  color: var(--primary);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+
+@media (max-width: 400px) {
+  .action-buttons-3 {
+    grid-template-columns: 1fr;
+  }
 }
 
 .primary-btn,

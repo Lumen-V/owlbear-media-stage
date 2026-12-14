@@ -8,10 +8,12 @@ import {
   MediaMode,
   MediaPayload,
   MediaPreset,
+  MINI_POPOVER_ID,
   MODAL_ID,
 } from "./types";
 
 const PRESETS_KEY = "owlbear-media-stage:presets";
+const GM_MINI_KEY = "owlbear-media-stage:gm-always-mini";
 
 const appTitleEl = document.getElementById("app-title") as HTMLSpanElement;
 const langBtn = document.getElementById("lang-btn") as HTMLButtonElement;
@@ -32,23 +34,43 @@ const durationSelect = document.getElementById("duration-select") as HTMLSelectE
 const volumeLabel = document.getElementById("volume-label") as HTMLSpanElement;
 const volumeInput = document.getElementById("volume-input") as HTMLInputElement;
 const volumeValue = document.getElementById("volume-value") as HTMLSpanElement;
+const loopCheckbox = document.getElementById("loop-checkbox") as HTMLInputElement;
+const loopLabel = document.getElementById("loop-label") as HTMLSpanElement;
 const allowCloseCheckbox = document.getElementById("allow-close") as HTMLInputElement;
 const allowCloseText = document.getElementById("allow-close-text") as HTMLSpanElement;
 const targetsLabel = document.getElementById("targets-label") as HTMLSpanElement;
 const targetAllCheckbox = document.getElementById("target-all") as HTMLInputElement;
 const targetAllText = document.getElementById("target-all-text") as HTMLSpanElement;
 const playersList = document.getElementById("players-list") as HTMLDivElement;
+const gmAlwaysMiniCheckbox = document.getElementById("gm-always-mini") as HTMLInputElement;
+const gmMiniLabel = document.getElementById("gm-mini-label") as HTMLSpanElement;
 const showBtn = document.getElementById("show-btn") as HTMLButtonElement;
+const testBtn = document.getElementById("test-btn") as HTMLButtonElement;
 const stopAllBtn = document.getElementById("stop-all-btn") as HTMLButtonElement;
 const presetsHeaderText = document.getElementById("presets-header-text") as HTMLSpanElement;
 const savePresetBtn = document.getElementById("save-preset-btn") as HTMLButtonElement;
+const exportBtn = document.getElementById("export-btn") as HTMLButtonElement;
+const importBtn = document.getElementById("import-btn") as HTMLButtonElement;
+const importFile = document.getElementById("import-file") as HTMLInputElement;
+const filterPills = document.getElementById("filter-pills") as HTMLDivElement;
 const presetsList = document.getElementById("presets-list") as HTMLUListElement;
 
 let currentLang: Lang = getInitialLang();
 let currentMode: MediaMode = "art";
+let activeFilter: "all" | MediaMode = "all";
 let partyPlayers: Player[] = [];
 let selectedPlayerIds = new Set<string>();
 let presets: MediaPreset[] = loadPresets();
+
+gmAlwaysMiniCheckbox.checked = loadGmMiniSetting();
+
+function loadGmMiniSetting(): boolean {
+  try {
+    return localStorage.getItem(GM_MINI_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function t() {
   return TRANSLATIONS[currentLang];
@@ -66,6 +88,7 @@ function getDefaultPresets(): MediaPreset[] {
       sfx: "none",
       durationSec: 0,
       volume: 90,
+      loop: false,
       allowPlayerClose: true,
     },
     {
@@ -78,6 +101,7 @@ function getDefaultPresets(): MediaPreset[] {
       sfx: "none",
       durationSec: 0,
       volume: 90,
+      loop: false,
       allowPlayerClose: true,
     },
     {
@@ -90,6 +114,7 @@ function getDefaultPresets(): MediaPreset[] {
       sfx: "none",
       durationSec: 0,
       volume: 90,
+      loop: false,
       allowPlayerClose: true,
     },
     {
@@ -102,6 +127,7 @@ function getDefaultPresets(): MediaPreset[] {
       sfx: "bite",
       durationSec: 2,
       volume: 90,
+      loop: false,
       allowPlayerClose: true,
     },
     {
@@ -114,6 +140,7 @@ function getDefaultPresets(): MediaPreset[] {
       sfx: "gong",
       durationSec: 5,
       volume: 80,
+      loop: false,
       allowPlayerClose: true,
     },
   ];
@@ -124,21 +151,7 @@ function loadPresets(): MediaPreset[] {
     const raw = localStorage.getItem(PRESETS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        if (!localStorage.getItem(`${PRESETS_KEY}:v3`)) {
-          localStorage.setItem(`${PRESETS_KEY}:v3`, "1");
-          const existingIds = new Set(parsed.map((p) => p?.id));
-          const missing = getDefaultPresets().filter(
-            (p) => !existingIds.has(p.id)
-          );
-          if (missing.length > 0) {
-            const updated = [...missing, ...parsed];
-            localStorage.setItem(PRESETS_KEY, JSON.stringify(updated));
-            return updated;
-          }
-        }
-        return parsed;
-      }
+      if (Array.isArray(parsed)) return parsed;
     }
   } catch {
     // ignore
@@ -174,17 +187,28 @@ function applyLanguage(): void {
   sfxLabel.textContent = tr.sfxLabel;
   durationLabel.textContent = tr.durationLabel;
   volumeLabel.textContent = tr.volumeLabel;
+  loopLabel.textContent = tr.loopLabel;
   allowCloseText.textContent = tr.allowClose;
+  gmMiniLabel.textContent = tr.gmMiniLabel;
   targetsLabel.textContent = tr.targetsLabel;
   targetAllText.textContent = tr.targetAll;
   showBtn.textContent = tr.showBtn;
+  testBtn.textContent = tr.testBtn;
   stopAllBtn.textContent = tr.stopAllBtn;
   presetsHeaderText.textContent = tr.presetsHeader;
   savePresetBtn.textContent = `+ ${tr.savePresetBtn}`;
+  exportBtn.textContent = tr.exportBtn;
+  importBtn.textContent = tr.importBtn;
 
   modePills.querySelectorAll<HTMLButtonElement>(".pill").forEach((btn) => {
     const m = btn.dataset.mode as MediaMode | undefined;
     if (m) btn.textContent = tr.modes[m];
+  });
+
+  filterPills.querySelectorAll<HTMLButtonElement>(".filter-pill").forEach((btn) => {
+    const f = btn.dataset.filter as "all" | MediaMode | undefined;
+    if (f === "all") btn.textContent = tr.filterAll;
+    else if (f) btn.textContent = tr.modes[f];
   });
 
   Array.from(sfxSelect.options).forEach((opt) => {
@@ -211,7 +235,9 @@ function setMode(mode: MediaMode): void {
     sfxSelect.value = "bite";
     durationSelect.value = "2";
   } else if (mode === "art") {
-    if (sfxSelect.value === "screech") sfxSelect.value = "none";
+    if (sfxSelect.value === "screech" || sfxSelect.value === "bite") {
+      sfxSelect.value = "none";
+    }
     durationSelect.value = "0";
   } else {
     sfxSelect.value = "none";
@@ -251,7 +277,12 @@ function renderPlayers(): void {
 function renderPresets(): void {
   const tr = t();
   presetsList.innerHTML = "";
-  for (const preset of presets) {
+  const filtered =
+    activeFilter === "all"
+      ? presets
+      : presets.filter((p) => p.mode === activeFilter);
+
+  for (const preset of filtered) {
     const li = document.createElement("li");
     li.className = "preset-item";
 
@@ -288,6 +319,7 @@ function renderPresets(): void {
       durationSelect.value = String(preset.durationSec);
       volumeInput.value = String(preset.volume);
       volumeValue.textContent = `${preset.volume}%`;
+      loopCheckbox.checked = Boolean(preset.loop);
       allowCloseCheckbox.checked = preset.allowPlayerClose;
     });
 
@@ -309,12 +341,13 @@ function buildPayload(): MediaPayload {
     sfx: sfxSelect.value as BuiltinSfx,
     durationSec: Number(durationSelect.value) || 0,
     volume: Number(volumeInput.value) || 80,
+    loop: loopCheckbox.checked,
     targets,
     allowPlayerClose: allowCloseCheckbox.checked,
   };
 }
 
-function openStageModal(payload: MediaPayload): void {
+function buildStageUrl(payload: MediaPayload, mini: boolean): string {
   const stageUrl = new URL("stage.html", window.location.href);
   stageUrl.searchParams.set("mode", payload.mode);
   stageUrl.searchParams.set("title", payload.title);
@@ -323,15 +356,35 @@ function openStageModal(payload: MediaPayload): void {
   stageUrl.searchParams.set("sfx", payload.sfx);
   stageUrl.searchParams.set("duration", String(payload.durationSec));
   stageUrl.searchParams.set("volume", String(payload.volume));
+  stageUrl.searchParams.set("loop", payload.loop ? "1" : "0");
   stageUrl.searchParams.set("close", payload.allowPlayerClose ? "1" : "0");
   stageUrl.searchParams.set("lang", currentLang);
+  if (mini) stageUrl.searchParams.set("mini", "1");
+  return stageUrl.toString();
+}
 
+function openStageModal(payload: MediaPayload): void {
   void OBR.modal.open({
     id: MODAL_ID,
-    url: stageUrl.toString(),
+    url: buildStageUrl(payload, false),
     fullScreen: true,
     hideBackdrop: true,
     hidePaper: true,
+  });
+}
+
+async function openMiniMonitor(payload: MediaPayload): Promise<void> {
+  const vpW = await OBR.viewport.getWidth();
+  await OBR.popover.open({
+    id: MINI_POPOVER_ID,
+    url: buildStageUrl(payload, true),
+    width: 300,
+    height: 205,
+    anchorReference: "POSITION",
+    anchorPosition: { left: Math.max(16, vpW - 16), top: 16 },
+    anchorOrigin: { horizontal: "RIGHT", vertical: "TOP" },
+    transformOrigin: { horizontal: "RIGHT", vertical: "TOP" },
+    disableClickAway: true,
   });
 }
 
@@ -349,6 +402,17 @@ function setupDomEvents(): void {
     }
   });
 
+  filterPills.addEventListener("click", (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".filter-pill");
+    if (!btn?.dataset.filter) return;
+    activeFilter = btn.dataset.filter as "all" | MediaMode;
+    filterPills
+      .querySelectorAll(".filter-pill")
+      .forEach((el) => el.classList.remove("active"));
+    btn.classList.add("active");
+    renderPresets();
+  });
+
   volumeInput.addEventListener("input", () => {
     volumeValue.textContent = `${volumeInput.value}%`;
   });
@@ -357,11 +421,24 @@ function setupDomEvents(): void {
     playersList.classList.toggle("hidden", targetAllCheckbox.checked);
   });
 
+  gmAlwaysMiniCheckbox.addEventListener("change", () => {
+    try {
+      localStorage.setItem(GM_MINI_KEY, gmAlwaysMiniCheckbox.checked ? "1" : "0");
+    } catch {
+      // ignore
+    }
+  });
+
   showBtn.addEventListener("click", () => {
     const payload = buildPayload();
     void OBR.broadcast.sendMessage(CHANNEL_SHOW, payload, {
       destination: "ALL",
     });
+  });
+
+  testBtn.addEventListener("click", () => {
+    const payload = buildPayload();
+    openStageModal(payload);
   });
 
   stopAllBtn.addEventListener("click", () => {
@@ -383,10 +460,50 @@ function setupDomEvents(): void {
       sfx: payload.sfx,
       durationSec: payload.durationSec,
       volume: payload.volume,
+      loop: payload.loop,
       allowPlayerClose: payload.allowPlayerClose,
     });
     savePresets();
     renderPresets();
+  });
+
+  exportBtn.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(presets, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "owlbear-media-presets.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  importBtn.addEventListener("click", () => {
+    importFile.click();
+  });
+
+  importFile.addEventListener("change", async () => {
+    const file = importFile.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) {
+        const existingIds = new Set(presets.map((p) => p.id));
+        const incoming = parsed.filter(
+          (p): p is MediaPreset =>
+            p && typeof p.id === "string" && typeof p.name === "string" && !existingIds.has(p.id)
+        );
+        presets = [...incoming, ...presets];
+        savePresets();
+        renderPresets();
+      }
+    } catch {
+      // ignore invalid file
+    } finally {
+      importFile.value = "";
+    }
   });
 }
 
@@ -419,17 +536,25 @@ async function init(): Promise<void> {
     OBR.broadcast.onMessage(CHANNEL_SHOW, (event) => {
       const payload = event.data as MediaPayload;
       if (!payload) return;
-      if (
-        payload.targets === "ALL" ||
-        isGm ||
-        payload.targets.includes(myPlayerId)
-      ) {
+
+      if (isGm) {
+        // If targeted at specific player(s) OR GM prefers mini-monitor, open compact top-right preview!
+        if (payload.targets !== "ALL" || gmAlwaysMiniCheckbox.checked) {
+          void openMiniMonitor(payload);
+        } else {
+          openStageModal(payload);
+        }
+        return;
+      }
+
+      if (payload.targets === "ALL" || payload.targets.includes(myPlayerId)) {
         openStageModal(payload);
       }
     });
 
     OBR.broadcast.onMessage(CHANNEL_STOP, () => {
       void OBR.modal.close(MODAL_ID);
+      void OBR.popover.close(MINI_POPOVER_ID);
     });
   });
 }
