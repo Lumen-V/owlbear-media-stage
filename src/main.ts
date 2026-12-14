@@ -13,7 +13,16 @@ import {
 } from "./types";
 
 const PRESETS_KEY = "owlbear-media-stage:presets";
+const SYNCED_STARTERS_KEY = "owlbear-media-stage:synced-starters";
 const GM_MINI_KEY = "owlbear-media-stage:gm-always-mini";
+
+const LEGACY_STARTER_IDS = [
+  "starter-crit-video",
+  "starter-enemy-crit",
+  "starter-player-crit",
+  "starter-crit-fail",
+  "starter-boss-gong",
+];
 
 const appTitleEl = document.getElementById("app-title") as HTMLSpanElement;
 const langBtn = document.getElementById("lang-btn") as HTMLButtonElement;
@@ -78,6 +87,19 @@ function t() {
 
 function getDefaultPresets(): MediaPreset[] {
   return [
+    {
+      id: "starter-death-edge",
+      name: "Ты находишься на краю смерти",
+      mode: "video",
+      title: "Ты находишься на краю смерти",
+      mediaUrl: "videos/death-edge.mp4",
+      audioUrl: "",
+      sfx: "none",
+      durationSec: 0,
+      volume: 90,
+      loop: false,
+      allowPlayerClose: true,
+    },
     {
       id: "starter-crit-video",
       name: "Крит-провал: Видео-скример / Crit Fail",
@@ -147,16 +169,41 @@ function getDefaultPresets(): MediaPreset[] {
 }
 
 function loadPresets(): MediaPreset[] {
+  const defaults = getDefaultPresets();
   try {
     const raw = localStorage.getItem(PRESETS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        const syncedRaw = localStorage.getItem(SYNCED_STARTERS_KEY);
+        const syncedIds = new Set<string>(
+          syncedRaw ? JSON.parse(syncedRaw) : LEGACY_STARTER_IDS
+        );
+        let changed = false;
+        for (const starter of defaults) {
+          if (!syncedIds.has(starter.id)) {
+            if (!parsed.some((p: MediaPreset) => p.id === starter.id)) {
+              parsed.unshift(starter);
+              changed = true;
+            }
+            syncedIds.add(starter.id);
+          }
+        }
+        localStorage.setItem(SYNCED_STARTERS_KEY, JSON.stringify([...syncedIds]));
+        if (changed) {
+          localStorage.setItem(PRESETS_KEY, JSON.stringify(parsed));
+        }
+        return parsed;
+      }
     }
+    localStorage.setItem(
+      SYNCED_STARTERS_KEY,
+      JSON.stringify(defaults.map((p) => p.id))
+    );
   } catch {
     // ignore
   }
-  return getDefaultPresets();
+  return defaults;
 }
 
 function savePresets(): void {
