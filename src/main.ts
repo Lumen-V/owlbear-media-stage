@@ -88,6 +88,19 @@ function t() {
 function getDefaultPresets(): MediaPreset[] {
   return [
     {
+      id: "starter-persona3-tarot",
+      name: "Таро (Persona 3) / Tarot Loop",
+      mode: "video",
+      title: "",
+      mediaUrl: "videos/persona3-tarot-loop.mp4",
+      audioUrl: "",
+      sfx: "none",
+      durationSec: 0,
+      volume: 90,
+      loop: true,
+      allowPlayerClose: true,
+    },
+    {
       id: "starter-death-edge",
       name: "Ты находишься на краю смерти",
       mode: "video",
