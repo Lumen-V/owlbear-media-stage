@@ -44,6 +44,12 @@ export interface Translations {
   filterAll: string;
   deletePreset: string;
   closeOverlay: string;
+  enableAudio: string;
+  mediaLoadError: string;
+  noTargetSelected: string;
+  importInvalid: string;
+  importNone: string;
+  importDone: (added: number, skipped: number) => string;
   miniMonitorBadge: string;
   screamerFallbackTitle: string;
 }
@@ -90,6 +96,15 @@ const RU: Translations = {
   filterAll: "Все",
   deletePreset: "Удалить",
   closeOverlay: "Закрыть",
+  enableAudio: "Включить звук",
+  mediaLoadError: "Не удалось загрузить медиа",
+  noTargetSelected: "Выберите хотя бы одного игрока",
+  importInvalid: "Ошибка импорта: некорректный JSON",
+  importNone: "Новые корректные пресеты не найдены",
+  importDone: (added, skipped) =>
+    skipped > 0
+      ? `Импортировано: ${added}, пропущено: ${skipped}`
+      : `Импортировано: ${added}`,
   miniMonitorBadge: "Монитор GM",
   screamerFallbackTitle: "КРИТИЧЕСКИЙ ПРОВАЛ",
 };
@@ -136,6 +151,15 @@ const EN: Translations = {
   filterAll: "All",
   deletePreset: "Delete",
   closeOverlay: "Close",
+  enableAudio: "Enable audio",
+  mediaLoadError: "Failed to load media",
+  noTargetSelected: "Select at least one player",
+  importInvalid: "Import failed: invalid JSON",
+  importNone: "No new valid presets found",
+  importDone: (added, skipped) =>
+    skipped > 0
+      ? `Imported: ${added}, skipped: ${skipped}`
+      : `Imported: ${added}`,
   miniMonitorBadge: "GM Monitor",
   screamerFallbackTitle: "CRITICAL FAILURE",
 };

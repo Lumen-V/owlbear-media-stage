@@ -286,7 +286,7 @@ export function startDetailedSkullScreamer(params: {
   mediaContainer: HTMLElement;
   sfx: BuiltinSfx;
   volume: number;
-}): void {
+}): () => void {
   const { stageEl, mediaContainer, sfx, volume } = params;
 
   // Canvas behind & over for speed-lines, crimson sparks, and lens-crack shockwave
@@ -295,12 +295,23 @@ export function startDetailedSkullScreamer(params: {
   stageEl.appendChild(canvas);
   const ctx = canvas.getContext("2d");
 
+  let rafId = 0;
+  let stopped = false;
+
   const resize = () => {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
   };
   resize();
   window.addEventListener("resize", resize);
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(rafId);
+    window.removeEventListener("resize", resize);
+    canvas.remove();
+  };
 
   mediaContainer.innerHTML = buildAnatomicalSkullMarkup();
 
@@ -339,8 +350,8 @@ export function startDetailedSkullScreamer(params: {
   };
 
   const frame = (now: number) => {
-    if (!document.body.contains(canvas)) {
-      window.removeEventListener("resize", resize);
+    if (stopped || !document.body.contains(canvas)) {
+      stop();
       return;
     }
 
@@ -483,8 +494,11 @@ export function startDetailedSkullScreamer(params: {
       }
     }
 
-    requestAnimationFrame(frame);
+    if (!stopped) {
+      rafId = requestAnimationFrame(frame);
+    }
   };
 
-  requestAnimationFrame(frame);
+  rafId = requestAnimationFrame(frame);
+  return stop;
 }

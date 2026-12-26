@@ -1,15 +1,24 @@
 import "./stage.css";
 import OBR from "@owlbear-rodeo/sdk";
 import { TRANSLATIONS, Lang } from "./i18n";
-import { playBuiltinSfx } from "./sfx";
 import { startDetailedSkullScreamer } from "./skullScreamer";
 import {
   BuiltinSfx,
+  clampNumber,
   extractYouTubeId,
+  isBuiltinSfx,
+  isMediaMode,
+  MAX_DURATION_SEC,
   MediaMode,
   MINI_POPOVER_ID,
   MODAL_ID,
 } from "./types";
+import {
+  hasSuspendedSfx,
+  playBuiltinSfx,
+  resumeSuspendedSfx,
+  stopAllSfx,
+} from "./sfx";
 
 const stageEl = document.getElementById("stage") as HTMLDivElement;
 const backdropEl = document.getElementById("backdrop") as HTMLDivElement;
@@ -19,30 +28,138 @@ const captionTitle = document.getElementById("caption-title") as HTMLHeadingElem
 const closeBtn = document.getElementById("close-btn") as HTMLButtonElement;
 
 const params = new URLSearchParams(window.location.search);
-const mode = (params.get("mode") as MediaMode) || "art";
+const rawMode = params.get("mode");
+const mode: MediaMode = isMediaMode(rawMode) ? rawMode : "art";
 const title = params.get("title") || "";
 const mediaUrl = params.get("media") || "";
 const audioUrl = params.get("audio") || "";
-const sfx = (params.get("sfx") as BuiltinSfx) || "none";
-const durationSec = Math.max(0, Number(params.get("duration")) || 0);
-const volume = Math.max(0, Math.min(100, Number(params.get("volume")) || 80));
+const rawSfx = params.get("sfx");
+const sfx: BuiltinSfx = isBuiltinSfx(rawSfx) ? rawSfx : "none";
+
+function parseFiniteParam(name: string, fallback: number): number {
+  const raw = params.get(name);
+  if (raw === null || raw.trim() === "") return fallback;
+  const num = Number(raw);
+  return Number.isFinite(num) ? num : fallback;
+}
+
+const durationSec = clampNumber(parseFiniteParam("duration", 0), 0, MAX_DURATION_SEC);
+const volume = clampNumber(parseFiniteParam("volume", 80), 0, 100);
 const loop = params.get("loop") === "1";
 const allowPlayerClose = params.get("close") !== "0";
-const lang = (params.get("lang") as Lang) || "ru";
+const rawLang = params.get("lang");
+const lang: Lang =
+  rawLang && Object.prototype.hasOwnProperty.call(TRANSLATIONS, rawLang)
+    ? (rawLang as Lang)
+    : "ru";
 const isMini = params.get("mini") === "1";
 
+const bundledVideosPrefix = new URL(
+  `${import.meta.env.BASE_URL}videos/`,
+  window.location.origin
+).href;
+
+let closed = false;
+let closeEnabled = false;
+let durationTimerId: number | null = null;
+let sfxCheckTimerId: number | null = null;
+let stopScreamer: (() => void) | null = null;
+let videoEl: HTMLVideoElement | null = null;
+let iframeEl: HTMLIFrameElement | null = null;
 let audioEl: HTMLAudioElement | null = null;
+let unmuteBtn: HTMLButtonElement | null = null;
+
+function enableCloseControls(): void {
+  if (closeEnabled) return;
+  closeEnabled = true;
+  closeBtn.classList.remove("hidden");
+  closeBtn.title = TRANSLATIONS[lang].closeOverlay;
+  closeBtn.setAttribute("aria-label", TRANSLATIONS[lang].closeOverlay);
+  closeBtn.addEventListener("click", closeStage);
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeStage();
+  });
+}
+
+function showUnmuteButton(): void {
+  if (isMini || closed || unmuteBtn || volume <= 0) return;
+  unmuteBtn = document.createElement("button");
+  unmuteBtn.type = "button";
+  unmuteBtn.className = "unmute-btn";
+  unmuteBtn.textContent = TRANSLATIONS[lang].enableAudio;
+  unmuteBtn.addEventListener("click", () => {
+    if (videoEl) {
+      videoEl.muted = false;
+      videoEl.volume = volume / 100;
+      void videoEl.play().catch(() => {});
+    }
+    if (audioEl) {
+      audioEl.volume = volume / 100;
+      void audioEl.play().catch(() => {});
+    }
+    resumeSuspendedSfx();
+    unmuteBtn?.remove();
+    unmuteBtn = null;
+  });
+  stageEl.appendChild(unmuteBtn);
+}
+
+function handleMediaError(): void {
+  if (closed) return;
+  enableCloseControls();
+  if (!captionTitle.textContent) {
+    captionTitle.textContent = TRANSLATIONS[lang].mediaLoadError;
+    captionBar.classList.remove("hidden");
+  }
+}
 
 function closeStage(): void {
+  if (closed) return;
+  closed = true;
+
+  if (durationTimerId !== null) {
+    window.clearTimeout(durationTimerId);
+    durationTimerId = null;
+  }
+  if (sfxCheckTimerId !== null) {
+    window.clearTimeout(sfxCheckTimerId);
+    sfxCheckTimerId = null;
+  }
+  if (stopScreamer) {
+    stopScreamer();
+    stopScreamer = null;
+  }
+  if (videoEl) {
+    videoEl.pause();
+    videoEl.removeAttribute("src");
+    videoEl.load();
+    videoEl = null;
+  }
+  if (iframeEl) {
+    iframeEl.src = "about:blank";
+    iframeEl.remove();
+    iframeEl = null;
+  }
   if (audioEl) {
     audioEl.pause();
+    audioEl.removeAttribute("src");
+    audioEl.load();
     audioEl = null;
   }
+  stopAllSfx();
+
+  const closeContainer = () => {
+    const promise = isMini
+      ? OBR.popover.close(MINI_POPOVER_ID)
+      : OBR.modal.close(MODAL_ID);
+    void promise.catch(() => {});
+  };
+
   if (OBR.isAvailable) {
-    if (isMini) {
-      void OBR.popover.close(MINI_POPOVER_ID);
+    if (OBR.isReady) {
+      closeContainer();
     } else {
-      void OBR.modal.close(MODAL_ID);
+      OBR.onReady(closeContainer);
     }
   } else {
     window.close();
@@ -58,10 +175,23 @@ function isVideoUrl(url: string): boolean {
 function resolveMediaUrl(url: string): string {
   if (!url) return "";
   try {
-    return new URL(url, window.location.href).href;
+    const parsed = new URL(url, window.location.href);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return "";
+    }
+    return parsed.href;
   } catch {
-    return url;
+    return "";
   }
+}
+
+function escapeCssUrl(url: string): string {
+  return url
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)")
+    .replace(/[\r\n]/g, "");
 }
 
 function renderMedia(): void {
@@ -86,53 +216,56 @@ function renderMedia(): void {
   let handledSfx = false;
   const resolvedMedia = resolveMediaUrl(mediaUrl);
 
-  if (resolvedMedia && (mode === "video" || isVideoUrl(resolvedMedia))) {
+  if (mediaUrl && !resolvedMedia) {
+    handleMediaError();
+  } else if (resolvedMedia && (mode === "video" || isVideoUrl(resolvedMedia))) {
     const ytId = extractYouTubeId(resolvedMedia);
     if (ytId) {
+      const safeYtId = encodeURIComponent(ytId);
       const iframe = document.createElement("iframe");
-      const muteParam = isMini ? "&mute=1" : "";
-      const loopParam = loop ? `&loop=1&playlist=${ytId}` : "";
-      iframe.src = `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0${muteParam}${loopParam}`;
+      const muteParam = isMini || volume === 0 ? "&mute=1" : "";
+      const loopParam = loop ? `&loop=1&playlist=${safeYtId}` : "";
+      iframe.src = `https://www.youtube.com/embed/${safeYtId}?autoplay=1&rel=0${muteParam}${loopParam}`;
       iframe.allow = "autoplay; encrypted-media; fullscreen";
       iframe.allowFullscreen = true;
+      iframeEl = iframe;
       mediaContainer.appendChild(iframe);
     } else {
       const video = document.createElement("video");
       video.src = resolvedMedia;
       video.autoplay = true;
       video.loop = loop;
-      video.muted = isMini;
-      video.controls = !isMini && mode !== "screamer" && !resolvedMedia.includes("/videos/");
+      video.muted = isMini || volume === 0;
+      video.controls =
+        !isMini &&
+        mode !== "screamer" &&
+        !resolvedMedia.startsWith(bundledVideosPrefix);
       video.playsInline = true;
       video.volume = isMini ? 0 : volume / 100;
       video.addEventListener("ended", () => {
-        if (!loop && durationSec === 0) closeStage();
+        if (!closed && !loop && durationSec === 0) closeStage();
       });
+      video.addEventListener("error", handleMediaError);
+      videoEl = video;
       mediaContainer.appendChild(video);
       void video.play().catch(() => {
+        if (closed) return;
         video.muted = true;
         void video.play().catch(() => {});
-        if (!isMini) {
-          const unmuteBtn = document.createElement("button");
-          unmuteBtn.type = "button";
-          unmuteBtn.className = "unmute-btn";
-          unmuteBtn.textContent = lang === "ru" ? "Включить звук" : "Tap for sound";
-          unmuteBtn.addEventListener("click", () => {
-            video.muted = false;
-            unmuteBtn.remove();
-          });
-          stageEl.appendChild(unmuteBtn);
+        if (!isMini && volume > 0) {
+          showUnmuteButton();
         }
       });
     }
   } else if (resolvedMedia) {
-    backdropEl.style.backgroundImage = `url("${resolvedMedia}")`;
+    backdropEl.style.backgroundImage = `url("${escapeCssUrl(resolvedMedia)}")`;
     const img = document.createElement("img");
     img.src = resolvedMedia;
     img.alt = displayTitle || "Media";
+    img.addEventListener("error", handleMediaError);
     mediaContainer.appendChild(img);
   } else if (mode === "screamer") {
-    startDetailedSkullScreamer({
+    stopScreamer = startDetailedSkullScreamer({
       stageEl,
       mediaContainer,
       sfx: isMini ? "none" : sfx,
@@ -145,24 +278,32 @@ function renderMedia(): void {
     playBuiltinSfx(sfx, volume);
   }
 
-  if (!isMini && audioUrl && mode !== "video") {
-    audioEl = new Audio(audioUrl);
-    audioEl.loop = loop;
-    audioEl.volume = volume / 100;
-    void audioEl.play().catch(() => {});
+  if (!isMini && volume > 0 && hasSuspendedSfx()) {
+    sfxCheckTimerId = window.setTimeout(() => {
+      sfxCheckTimerId = null;
+      if (!closed && hasSuspendedSfx()) {
+        showUnmuteButton();
+      }
+    }, 150);
   }
 
-  if (allowPlayerClose || isMini) {
-    closeBtn.classList.remove("hidden");
-    closeBtn.title = TRANSLATIONS[lang].closeOverlay;
-    closeBtn.addEventListener("click", closeStage);
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeStage();
+  const resolvedAudio = resolveMediaUrl(audioUrl);
+  if (!isMini && resolvedAudio && mode !== "video" && volume > 0) {
+    audioEl = new Audio(resolvedAudio);
+    audioEl.loop = loop;
+    audioEl.volume = volume / 100;
+    audioEl.addEventListener("error", enableCloseControls);
+    void audioEl.play().catch(() => {
+      if (!closed) showUnmuteButton();
     });
   }
 
+  if (allowPlayerClose || isMini) {
+    enableCloseControls();
+  }
+
   if (durationSec > 0) {
-    window.setTimeout(closeStage, durationSec * 1000);
+    durationTimerId = window.setTimeout(closeStage, durationSec * 1000);
   }
 }
 

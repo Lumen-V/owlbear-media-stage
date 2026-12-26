@@ -5,11 +5,15 @@ import {
   BuiltinSfx,
   CHANNEL_SHOW,
   CHANNEL_STOP,
+  clampNumber,
+  isValidPreset,
+  MAX_DURATION_SEC,
   MediaMode,
   MediaPayload,
   MediaPreset,
   MINI_POPOVER_ID,
   MODAL_ID,
+  parseMediaPayload,
 } from "./types";
 
 const PRESETS_KEY = "owlbear-media-stage:presets";
@@ -56,6 +60,7 @@ const gmMiniLabel = document.getElementById("gm-mini-label") as HTMLSpanElement;
 const showBtn = document.getElementById("show-btn") as HTMLButtonElement;
 const testBtn = document.getElementById("test-btn") as HTMLButtonElement;
 const stopAllBtn = document.getElementById("stop-all-btn") as HTMLButtonElement;
+const statusHint = document.getElementById("status-hint") as HTMLDivElement;
 const presetsHeaderText = document.getElementById("presets-header-text") as HTMLSpanElement;
 const savePresetBtn = document.getElementById("save-preset-btn") as HTMLButtonElement;
 const exportBtn = document.getElementById("export-btn") as HTMLButtonElement;
@@ -67,9 +72,51 @@ const presetsList = document.getElementById("presets-list") as HTMLUListElement;
 let currentLang: Lang = getInitialLang();
 let currentMode: MediaMode = "art";
 let activeFilter: "all" | MediaMode = "all";
+let isGm = false;
+let myPlayerId = "";
+let myConnectionId = "";
 let partyPlayers: Player[] = [];
 let selectedPlayerIds = new Set<string>();
 let presets: MediaPreset[] = loadPresets();
+let statusTimerId: number | null = null;
+
+function showStatus(message: string, isError = false): void {
+  if (statusTimerId !== null) {
+    window.clearTimeout(statusTimerId);
+    statusTimerId = null;
+  }
+  statusHint.textContent = message;
+  statusHint.classList.toggle("error", isError);
+  statusHint.classList.remove("hidden");
+  statusTimerId = window.setTimeout(() => {
+    statusHint.classList.add("hidden");
+    statusTimerId = null;
+  }, 4000);
+}
+
+function updateRoleUi(role: "GM" | "PLAYER"): void {
+  isGm = role === "GM";
+  gmControls.classList.toggle("hidden", !isGm);
+  gmOnlyNotice.classList.toggle("hidden", isGm);
+}
+
+function pruneSelectedPlayers(): void {
+  const validIds = new Set(
+    partyPlayers.filter((p) => p.role !== "GM").map((p) => p.id)
+  );
+  for (const id of [...selectedPlayerIds]) {
+    if (!validIds.has(id)) {
+      selectedPlayerIds.delete(id);
+    }
+  }
+}
+
+function isSenderGm(connectionId: string): boolean {
+  if (isGm && myConnectionId && connectionId === myConnectionId) return true;
+  return partyPlayers.some(
+    (p) => p.connectionId === connectionId && p.role === "GM"
+  );
+}
 
 gmAlwaysMiniCheckbox.checked = loadGmMiniSetting();
 
@@ -181,6 +228,20 @@ function getDefaultPresets(): MediaPreset[] {
   ];
 }
 
+function parseSyncedStarterIds(): Set<string> {
+  try {
+    const syncedRaw = localStorage.getItem(SYNCED_STARTERS_KEY);
+    if (!syncedRaw) return new Set<string>(LEGACY_STARTER_IDS);
+    const parsed = JSON.parse(syncedRaw);
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.filter((id): id is string => typeof id === "string"));
+    }
+  } catch {
+    // ignore corrupted sync tracker
+  }
+  return new Set<string>(LEGACY_STARTER_IDS);
+}
+
 function loadPresets(): MediaPreset[] {
   const defaults = getDefaultPresets();
   try {
@@ -188,33 +249,39 @@ function loadPresets(): MediaPreset[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        const syncedRaw = localStorage.getItem(SYNCED_STARTERS_KEY);
-        const syncedIds = new Set<string>(
-          syncedRaw ? JSON.parse(syncedRaw) : LEGACY_STARTER_IDS
-        );
-        let changed = false;
-        for (const starter of defaults) {
+        const valid: MediaPreset[] = parsed.filter(isValidPreset);
+        let changed = valid.length !== parsed.length;
+        const syncedIds = parseSyncedStarterIds();
+        for (const starter of [...defaults].reverse()) {
           if (!syncedIds.has(starter.id)) {
-            if (!parsed.some((p: MediaPreset) => p.id === starter.id)) {
-              parsed.unshift(starter);
+            if (!valid.some((p) => p.id === starter.id)) {
+              valid.unshift(starter);
               changed = true;
             }
             syncedIds.add(starter.id);
           }
         }
-        localStorage.setItem(SYNCED_STARTERS_KEY, JSON.stringify([...syncedIds]));
-        if (changed) {
-          localStorage.setItem(PRESETS_KEY, JSON.stringify(parsed));
+        try {
+          localStorage.setItem(SYNCED_STARTERS_KEY, JSON.stringify([...syncedIds]));
+          if (changed) {
+            localStorage.setItem(PRESETS_KEY, JSON.stringify(valid));
+          }
+        } catch {
+          // ignore storage write failure
         }
-        return parsed;
+        return valid;
       }
     }
+  } catch {
+    // ignore corrupted presets JSON
+  }
+  try {
     localStorage.setItem(
       SYNCED_STARTERS_KEY,
       JSON.stringify(defaults.map((p) => p.id))
     );
   } catch {
-    // ignore
+    // ignore storage write failure
   }
   return defaults;
 }
@@ -294,6 +361,7 @@ function setMode(mode: MediaMode): void {
   if (mode === "screamer") {
     sfxSelect.value = "bite";
     durationSelect.value = "2";
+    loopCheckbox.checked = false;
   } else if (mode === "art") {
     if (sfxSelect.value === "screech" || sfxSelect.value === "bite") {
       sfxSelect.value = "none";
@@ -392,15 +460,23 @@ function buildPayload(): MediaPayload {
   const targets: "ALL" | string[] = targetAllCheckbox.checked
     ? "ALL"
     : Array.from(selectedPlayerIds);
+  const rawDuration = Number(durationSelect.value);
+  const durationSec = Number.isFinite(rawDuration)
+    ? clampNumber(rawDuration, 0, MAX_DURATION_SEC)
+    : 0;
+  const rawVolume = Number(volumeInput.value);
+  const volume = Number.isFinite(rawVolume)
+    ? clampNumber(rawVolume, 0, 100)
+    : 80;
 
   return {
     mode: currentMode,
     title: titleInput.value.trim(),
     mediaUrl: mediaUrlInput.value.trim(),
-    audioUrl: audioUrlInput.value.trim(),
+    audioUrl: currentMode === "video" ? "" : audioUrlInput.value.trim(),
     sfx: sfxSelect.value as BuiltinSfx,
-    durationSec: Number(durationSelect.value) || 0,
-    volume: Number(volumeInput.value) || 80,
+    durationSec,
+    volume,
     loop: loopCheckbox.checked,
     targets,
     allowPlayerClose: allowCloseCheckbox.checked,
@@ -408,7 +484,10 @@ function buildPayload(): MediaPayload {
 }
 
 function buildStageUrl(payload: MediaPayload, mini: boolean): string {
-  const stageUrl = new URL("stage.html", window.location.href);
+  const stageUrl = new URL(
+    `${import.meta.env.BASE_URL}stage.html`,
+    window.location.origin
+  );
   stageUrl.searchParams.set("mode", payload.mode);
   stageUrl.searchParams.set("title", payload.title);
   stageUrl.searchParams.set("media", payload.mediaUrl);
@@ -423,29 +502,48 @@ function buildStageUrl(payload: MediaPayload, mini: boolean): string {
   return stageUrl.toString();
 }
 
-function openStageModal(payload: MediaPayload): void {
-  void OBR.modal.open({
-    id: MODAL_ID,
-    url: buildStageUrl(payload, false),
-    fullScreen: true,
-    hideBackdrop: true,
-    hidePaper: true,
-  });
+async function openStageModal(payload: MediaPayload): Promise<void> {
+  try {
+    await OBR.popover.close(MINI_POPOVER_ID);
+  } catch {
+    // ignore
+  }
+  try {
+    await OBR.modal.open({
+      id: MODAL_ID,
+      url: buildStageUrl(payload, false),
+      fullScreen: true,
+      hideBackdrop: true,
+      hidePaper: true,
+    });
+  } catch {
+    // ignore
+  }
 }
 
 async function openMiniMonitor(payload: MediaPayload): Promise<void> {
-  const vpW = await OBR.viewport.getWidth();
-  await OBR.popover.open({
-    id: MINI_POPOVER_ID,
-    url: buildStageUrl(payload, true),
-    width: 300,
-    height: 205,
-    anchorReference: "POSITION",
-    anchorPosition: { left: Math.max(16, vpW - 16), top: 16 },
-    anchorOrigin: { horizontal: "RIGHT", vertical: "TOP" },
-    transformOrigin: { horizontal: "RIGHT", vertical: "TOP" },
-    disableClickAway: true,
-  });
+  try {
+    await OBR.modal.close(MODAL_ID);
+  } catch {
+    // ignore
+  }
+  try {
+    const vpW = await OBR.viewport.getWidth();
+    await OBR.popover.open({
+      id: MINI_POPOVER_ID,
+      url: buildStageUrl(payload, true),
+      width: 300,
+      height: 205,
+      anchorReference: "POSITION",
+      anchorPosition: { left: Math.max(16, vpW - 16), top: 16 },
+      anchorOrigin: { horizontal: "RIGHT", vertical: "TOP" },
+      transformOrigin: { horizontal: "RIGHT", vertical: "TOP" },
+      hidePaper: true,
+      disableClickAway: true,
+    });
+  } catch {
+    // ignore
+  }
 }
 
 function setupDomEvents(): void {
@@ -491,6 +589,10 @@ function setupDomEvents(): void {
 
   showBtn.addEventListener("click", () => {
     const payload = buildPayload();
+    if (Array.isArray(payload.targets) && payload.targets.length === 0) {
+      showStatus(t().noTargetSelected, true);
+      return;
+    }
     void OBR.broadcast.sendMessage(CHANNEL_SHOW, payload, {
       destination: "ALL",
     });
@@ -498,7 +600,7 @@ function setupDomEvents(): void {
 
   testBtn.addEventListener("click", () => {
     const payload = buildPayload();
-    openStageModal(payload);
+    void openStageModal(payload);
   });
 
   stopAllBtn.addEventListener("click", () => {
@@ -536,7 +638,7 @@ function setupDomEvents(): void {
     a.href = url;
     a.download = "owlbear-media-presets.json";
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
   importBtn.addEventListener("click", () => {
@@ -549,18 +651,43 @@ function setupDomEvents(): void {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      if (Array.isArray(parsed)) {
-        const existingIds = new Set(presets.map((p) => p.id));
-        const incoming = parsed.filter(
-          (p): p is MediaPreset =>
-            p && typeof p.id === "string" && typeof p.name === "string" && !existingIds.has(p.id)
-        );
-        presets = [...incoming, ...presets];
-        savePresets();
-        renderPresets();
+      if (!Array.isArray(parsed)) {
+        showStatus(t().importInvalid, true);
+        return;
       }
+      const existingIds = new Set(presets.map((p) => p.id));
+      const incoming: MediaPreset[] = [];
+      let skipped = 0;
+      for (const entry of parsed) {
+        if (isValidPreset(entry) && !existingIds.has(entry.id)) {
+          existingIds.add(entry.id);
+          incoming.push({
+            id: entry.id,
+            name: entry.name,
+            mode: entry.mode,
+            title: entry.title,
+            mediaUrl: entry.mediaUrl,
+            audioUrl: entry.audioUrl,
+            sfx: entry.sfx,
+            durationSec: entry.durationSec,
+            volume: entry.volume,
+            loop: Boolean(entry.loop),
+            allowPlayerClose: entry.allowPlayerClose,
+          });
+        } else {
+          skipped += 1;
+        }
+      }
+      if (incoming.length === 0) {
+        showStatus(t().importNone, true);
+        return;
+      }
+      presets = [...incoming, ...presets];
+      savePresets();
+      renderPresets();
+      showStatus(t().importDone(incoming.length, skipped));
     } catch {
-      // ignore invalid file
+      showStatus(t().importInvalid, true);
     } finally {
       importFile.value = "";
     }
@@ -575,26 +702,36 @@ async function init(): Promise<void> {
     applyTheme(await OBR.theme.getTheme());
     OBR.theme.onChange(applyTheme);
 
-    const [role, myPlayerId, players] = await Promise.all([
+    const [role, playerId, connectionId, players] = await Promise.all([
       OBR.player.getRole(),
       OBR.player.getId(),
+      OBR.player.getConnectionId(),
       OBR.party.getPlayers(),
     ]);
 
-    const isGm = role === "GM";
-    gmControls.classList.toggle("hidden", !isGm);
-    gmOnlyNotice.classList.toggle("hidden", isGm);
+    myPlayerId = playerId;
+    myConnectionId = connectionId;
+    updateRoleUi(role);
 
     partyPlayers = players;
+    pruneSelectedPlayers();
     renderPlayers();
+
+    OBR.player.onChange((player) => {
+      myPlayerId = player.id;
+      myConnectionId = player.connectionId;
+      updateRoleUi(player.role);
+    });
 
     OBR.party.onChange((updated) => {
       partyPlayers = updated;
+      pruneSelectedPlayers();
       renderPlayers();
     });
 
     OBR.broadcast.onMessage(CHANNEL_SHOW, (event) => {
-      const payload = event.data as MediaPayload;
+      if (!isSenderGm(event.connectionId)) return;
+      const payload = parseMediaPayload(event.data);
       if (!payload) return;
 
       if (isGm) {
@@ -602,19 +739,20 @@ async function init(): Promise<void> {
         if (payload.targets !== "ALL" || gmAlwaysMiniCheckbox.checked) {
           void openMiniMonitor(payload);
         } else {
-          openStageModal(payload);
+          void openStageModal(payload);
         }
         return;
       }
 
       if (payload.targets === "ALL" || payload.targets.includes(myPlayerId)) {
-        openStageModal(payload);
+        void openStageModal(payload);
       }
     });
 
-    OBR.broadcast.onMessage(CHANNEL_STOP, () => {
-      void OBR.modal.close(MODAL_ID);
-      void OBR.popover.close(MINI_POPOVER_ID);
+    OBR.broadcast.onMessage(CHANNEL_STOP, (event) => {
+      if (!isSenderGm(event.connectionId)) return;
+      void OBR.modal.close(MODAL_ID).catch(() => {});
+      void OBR.popover.close(MINI_POPOVER_ID).catch(() => {});
     });
   });
 }

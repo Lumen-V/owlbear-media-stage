@@ -37,7 +37,8 @@ body {
 }
 
 .stage.mode-mini .media-container img,
-.stage.mode-mini .media-container video {
+.stage.mode-mini .media-container video,
+.stage.mode-mini .media-container iframe {
   max-width: 96vw;
   max-height: 78vh;
   border-radius: 6px;
@@ -58,6 +59,11 @@ body {
   width: 28px;
   height: 28px;
   font-size: 13px;
+}
+
+.stage.mode-mini .close-btn svg {
+  width: 14px;
+  height: 14px;
 }
 
 .mini-badge {

@@ -1,11 +1,37 @@
 import { BuiltinSfx } from "./types";
 
+const activeContexts = new Set<AudioContext>();
+
+export function hasSuspendedSfx(): boolean {
+  for (const ctx of activeContexts) {
+    if (ctx.state === "suspended") return true;
+  }
+  return false;
+}
+
+export function resumeSuspendedSfx(): void {
+  for (const ctx of activeContexts) {
+    if (ctx.state === "suspended") {
+      void ctx.resume().catch(() => {});
+    }
+  }
+}
+
+export function stopAllSfx(): void {
+  for (const ctx of activeContexts) {
+    void ctx.close().catch(() => {});
+  }
+  activeContexts.clear();
+}
+
 /**
  * Synthesizes dramatic Web Audio sound effects so jumpscares and stings
  * work out-of-the-box without requiring external audio files.
  */
 export function playBuiltinSfx(sfx: BuiltinSfx, volumePercent: number): void {
-  if (sfx === "none") return;
+  if (sfx === "none" || !Number.isFinite(volumePercent) || volumePercent <= 0) {
+    return;
+  }
 
   const AudioCtx =
     window.AudioContext ||
@@ -14,11 +40,17 @@ export function playBuiltinSfx(sfx: BuiltinSfx, volumePercent: number): void {
   if (!AudioCtx) return;
 
   const ctx = new AudioCtx();
+  activeContexts.add(ctx);
+  ctx.addEventListener("statechange", () => {
+    if (ctx.state === "closed") {
+      activeContexts.delete(ctx);
+    }
+  });
   if (ctx.state === "suspended") {
-    void ctx.resume();
+    void ctx.resume().catch(() => {});
   }
   const master = ctx.createGain();
-  master.gain.value = Math.max(0.05, Math.min(1, volumePercent / 100));
+  master.gain.value = Math.max(0, Math.min(1, volumePercent / 100));
   master.connect(ctx.destination);
 
   const now = ctx.currentTime;

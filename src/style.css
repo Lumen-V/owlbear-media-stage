@@ -54,14 +54,11 @@ input {
   touch-action: manipulation;
 }
 
-@media (max-width: 400px) {
+@media (max-width: 330px) {
   #app {
     padding: 9px;
   }
   .grid-2 {
-    grid-template-columns: 1fr;
-  }
-  .action-buttons {
     grid-template-columns: 1fr;
   }
 }
@@ -303,7 +300,17 @@ select:focus {
   font-weight: 600;
 }
 
-@media (max-width: 400px) {
+.status-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 2px 4px;
+}
+
+.status-hint.error {
+  color: var(--danger);
+}
+
+@media (max-width: 330px) {
   .action-buttons-3 {
     grid-template-columns: 1fr;
   }

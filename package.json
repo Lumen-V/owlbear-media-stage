@@ -1,9 +1,9 @@
 {
   "name": "owlbear-media-stage",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
-  "description": "Owlbear Rodeo extension for fullscreen cutscenes, art with audio, and crit-fail jumpscares",
+  "description": "Owlbear Rodeo extension for fullscreen cutscenes, art with audio, crit-fail jumpscares, GM top-right mini-monitor, silent (GM-only) test preview, target player selection, loop mode, preset filters, and JSON export/import",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
